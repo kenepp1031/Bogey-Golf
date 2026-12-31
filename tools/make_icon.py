@@ -34,3 +34,4 @@ tg=Image.new('L',(S,S),0); ImageDraw.Draw(tg).ellipse((cx-130,cy+310,cx+170,cy+5
 from PIL import ImageChops
 im.paste('#f0604d',(0,0),ImageChops.multiply(mt,tg))
 for n in (180,512): im.resize((n,n),Image.LANCZOS).save(rf'C:\Golf App\app\icon-{n}.png')
+im.resize((1024,1024),Image.LANCZOS).save(r'C:\Golf App\iphone\BogeyGolf\Assets.xcassets\AppIcon.appiconset\icon.png')

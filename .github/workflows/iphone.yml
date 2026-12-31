@@ -1,0 +1,86 @@
+name: iPhone app
+
+# Runs when the "release" branch is pushed, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [release]
+
+permissions:
+  contents: write      # only to put the finished app on the "builds" branch
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Make the Xcode project
+        run: brew install xcodegen && cd iphone && xcodegen generate
+      - name: Build without signing (Sideloadly signs it)
+        run: |
+          cd iphone
+          xcodebuild archive -quiet -project BogeyGolf.xcodeproj -scheme BogeyGolf -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/BogeyGolf.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          APP=build/BogeyGolf.xcarchive/Products/Applications/BogeyGolf.app
+          test -f "$APP/Assets.car" && test -f "$APP/app/index.html" && test -f "$APP/app/data/ground.bin"
+          mkdir Payload && cp -R "$APP" Payload/ && zip -qry BogeyGolf.ipa Payload
+      - name: Put the app on the builds branch
+        run: |
+          mkdir "$RUNNER_TEMP/out" && cp iphone/BogeyGolf.ipa "$RUNNER_TEMP/out/" && cd "$RUNNER_TEMP/out"
+          echo "$GITHUB_SHA" > commit.txt
+          git init -q -b builds
+          git add . && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" builds
+
+  # Plays one shot on a simulated iPhone with simulated GPS, then wipes the web storage and checks the round comes back.
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: brew install xcodegen && cd iphone && xcodegen generate
+      - name: Play a shot
+        run: |
+          cd iphone
+          ID=com.kenepp1031.bogeygolf
+          PHONE=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$PHONE" &
+          xcodebuild build -quiet -project BogeyGolf.xcodeproj -scheme BogeyGolf -configuration Debug \
+            -destination "id=$PHONE" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO
+          wait || true
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" dd/Build/Products/Debug-iphonesimulator/BogeyGolf.app
+          xcrun simctl privacy "$PHONE" grant location $ID
+          xcrun simctl location "$PHONE" set 40.308938,-75.759128
+          mkdir -p out
+          DATA=$(xcrun simctl get_app_container "$PHONE" $ID data)
+          waitfor() { for i in $(seq 1 90); do [ -f "$1" ] && return 0; sleep 2; done; echo "no result: $1"; xcrun simctl io "$PHONE" screenshot out/stuck.png; return 1; }
+          xcrun simctl launch "$PHONE" $ID -check play
+          for i in $(seq 1 45); do grep -q '"cur":{' "$DATA/Documents/bogey-golf-save.json" 2>/dev/null && break; sleep 2; done
+          sleep 15
+          xcrun simctl io "$PHONE" screenshot out/tee.png
+          xcrun simctl location "$PHONE" set 40.309248,-75.761667
+          waitfor "$DATA/Documents/check-play.txt"
+          xcrun simctl io "$PHONE" screenshot out/second.png
+          xcrun simctl terminate "$PHONE" $ID
+          rm -rf "$DATA/Library/WebKit"
+          xcrun simctl launch "$PHONE" $ID -check resume
+          waitfor "$DATA/Documents/check-resume.txt"
+          xcrun simctl io "$PHONE" screenshot out/resumed.png
+          cp "$DATA"/Documents/check-*.txt out/
+          echo "PLAY   $(cat out/check-play.txt)"; echo "RESUME $(cat out/check-resume.txt)"
+          grep -q '"gps":true' out/check-play.txt && grep -q '"moved":true' out/check-play.txt
+          grep -q 'DR' out/check-resume.txt
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: check
+          path: iphone/out
+          retention-days: 7
+      - name: Put the pictures on the check branch
+        if: always()
+        run: |
+          cd iphone/out && git init -q -b check && git add . && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Check of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" check

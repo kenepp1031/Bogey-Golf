@@ -1,3 +1,7 @@
 .claude/
 __pycache__/
+phone-link-qr.png
+*.ipa
+*.xcodeproj/
+iphone/build/
 
