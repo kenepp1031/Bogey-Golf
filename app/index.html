@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bogey Golf</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bogey Golf">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#12261f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<main id="play">
+  <header id="top">
+    <button id="prev" aria-label="Previous hole">‹</button>
+    <button id="holeBtn"><b id="hNo"></b><span id="hInfo"></span></button>
+    <button id="next" aria-label="Next hole">›</button>
+  </header>
+  <div id="stage">
+    <canvas id="gl"></canvas><canvas id="hud"></canvas>
+    <div id="nums"></div>
+    <div id="side"></div>
+    <div id="legend"></div>
+    <div id="tip"></div>
+    <div id="views" role="group" aria-label="View">
+      <button data-v="map">Map</button><button data-v="3d">3D</button><button data-v="green">Green</button>
+    </div>
+  </div>
+  <section id="panel"></section>
+</main>
+<section id="page" hidden></section>
+<nav id="tabs">
+  <button data-t="play">Play</button><button data-t="card">Card</button><button data-t="stats">Stats</button><button data-t="bag">Bag</button><button data-t="more">More</button>
+</nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+<div id="load"><img src="icon-180.png" alt="" width="96" height="96"><b>Bogey Golf</b><span id="loadMsg">Loading the course…</span></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
