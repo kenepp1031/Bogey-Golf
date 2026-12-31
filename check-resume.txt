@@ -1,0 +1,1 @@
+{"loaded":true,"shots":["1. DR 239 yd","2. 7I"],"webgl":true}
